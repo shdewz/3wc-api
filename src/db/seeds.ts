@@ -8,23 +8,24 @@ export const seedTournament = async ({
   regEnd,
   bracketStart,
   rounds,
-  forumThreadUrl,
-  spreadsheetUrl,
+  forumThreadUrl = null,
+  spreadsheetUrl = null,
 }: {
   slug: string;
   name: string;
-  shortName: string;
+  shortName?: string;
   regStart: string;
   regEnd: string;
   bracketStart: string;
   rounds: string[];
-  forumThreadUrl: string;
-  spreadsheetUrl: string;
+  forumThreadUrl?: string | null;
+  spreadsheetUrl?: string | null;
 }) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
 
+    const resolvedShortName = shortName ?? name.replace(/^3 Digit World Cup\b/, '3WC');
     const tRes = await client.query(
       `INSERT INTO tournaments (slug, tournament_name, short_name, forum_thread_url, spreadsheet_url)
        VALUES ($1, $2, $3, $4, $5)
@@ -34,7 +35,7 @@ export const seedTournament = async ({
          forum_thread_url = EXCLUDED.forum_thread_url,
          spreadsheet_url = EXCLUDED.spreadsheet_url
        RETURNING id`,
-      [slug, name, shortName, forumThreadUrl, spreadsheetUrl]
+      [slug, name, resolvedShortName, forumThreadUrl, spreadsheetUrl]
     );
     const tournamentId = tRes.rows[0].id;
 
