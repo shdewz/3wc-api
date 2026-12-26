@@ -3,6 +3,7 @@ import { requireAuth } from '@middleware/require-auth.js';
 import { verifyCsrf } from '@middleware/csrf.js';
 import { attachTournamentSlug, requireRegistrationOpen } from '@middleware/status-gate.js';
 import { getUserById } from '@services/user.js';
+import { resolveTournament } from '@services/tournament-status.js';
 import { pool } from '@db/index.js';
 
 const router = Router();
@@ -39,15 +40,21 @@ router.post(
       );
     }
 
+    const tournament = await resolveTournament(
+      typeof req.query.slug === 'string' ? req.query.slug : undefined
+    );
+
     await pool.query(
       `
-      UPDATE users
-      SET registered = TRUE,
-          wants_captain = $2,
-          updated_at = now()
-      WHERE user_id = $1
+      INSERT INTO tournament_user_registrations
+        (tournament_id, user_id, registered, wants_captain, updated_at)
+      VALUES ($1, $2, TRUE, $3, now())
+      ON CONFLICT (tournament_id, user_id) DO UPDATE SET
+        registered = TRUE,
+        wants_captain = EXCLUDED.wants_captain,
+        updated_at = now()
       `,
-      [session.sub, wantsCaptain]
+      [tournament.id, session.sub, wantsCaptain]
     );
 
     return res.redirect(303, '/register/success');
@@ -62,16 +69,19 @@ router.post(
   verifyCsrf,
   async (req: Request, res: Response) => {
     const session = (req as any).user!;
+    const tournament = await resolveTournament(
+      typeof req.query.slug === 'string' ? req.query.slug : undefined
+    );
 
     await pool.query(
       `
-      UPDATE users
+      UPDATE tournament_user_registrations
       SET registered = FALSE,
           wants_captain = FALSE,
           updated_at = now()
-      WHERE user_id = $1
+      WHERE tournament_id = $1 AND user_id = $2
       `,
-      [session.sub]
+      [tournament.id, session.sub]
     );
 
     return res.redirect(303, '/');
@@ -81,19 +91,23 @@ router.post(
 router.get('/registrations', async (req: Request, res: Response) => {
   res.set('Cache-Control', 'no-store');
 
+  const tournament = await resolveTournament(
+    typeof req.query.slug === 'string' ? req.query.slug : undefined
+  );
   const onlyValid = req.query.onlyValid === 'true';
 
-  const whereClause = onlyValid
-    ? 'WHERE registered = TRUE AND global_rank >= 100 AND global_rank <= 999'
-    : 'WHERE registered = TRUE';
+  const whereClause = onlyValid ? 'AND u.global_rank >= 100 AND u.global_rank <= 999' : '';
 
   const { rows } = await pool.query(
     `
-    SELECT user_id, username, discord_id, discord_username, country_code, global_rank, avatar_url
-    FROM users
+    SELECT u.user_id, u.username, u.discord_id, u.discord_username, u.country_code, u.global_rank, u.avatar_url
+    FROM tournament_user_registrations AS registration
+    JOIN users AS u ON u.user_id = registration.user_id
+    WHERE registration.tournament_id = $1 AND registration.registered = TRUE
     ${whereClause}
-    ORDER BY country_code ASC, global_rank ASC
-    `
+    ORDER BY u.country_code ASC, u.global_rank ASC
+    `,
+    [tournament.id]
   );
 
   return res.json(rows);

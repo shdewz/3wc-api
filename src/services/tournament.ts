@@ -4,11 +4,14 @@ export type TournamentRow = {
   id: number;
   slug: string;
   tournament_name: string;
+  short_name: string;
+  forum_thread_url: string | null;
+  spreadsheet_url: string | null;
 };
 
 export const getTournamentBySlug = async (slug: string): Promise<TournamentRow | null> => {
   const { rows } = await pool.query<TournamentRow>(
-    'SELECT id, slug, tournament_name FROM tournaments WHERE slug = $1 LIMIT 1',
+    'SELECT id, slug, tournament_name, short_name, forum_thread_url, spreadsheet_url FROM tournaments WHERE slug = $1 LIMIT 1',
     [slug]
   );
   return rows[0] ?? null;
@@ -16,7 +19,7 @@ export const getTournamentBySlug = async (slug: string): Promise<TournamentRow |
 
 export const getLatestTournament = async (): Promise<TournamentRow | null> => {
   const { rows } = await pool.query<TournamentRow>(
-    'SELECT id, slug, tournament_name FROM tournaments ORDER BY id DESC LIMIT 1'
+    'SELECT id, slug, tournament_name, short_name, forum_thread_url, spreadsheet_url FROM tournaments ORDER BY id DESC LIMIT 1'
   );
   return rows[0] ?? null;
 };

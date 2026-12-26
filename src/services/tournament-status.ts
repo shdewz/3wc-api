@@ -32,6 +32,13 @@ export type BracketStatus = {
 
 export type StatusResponse = {
   serverNow: string;
+  tournament: {
+    slug: string;
+    name: string;
+    shortName: string;
+    forumThreadUrl: string | null;
+    spreadsheetUrl: string | null;
+  };
   statuses: {
     registration: RegistrationStatus;
     bracket: BracketStatus;
@@ -122,6 +129,13 @@ export const getStatuses = async (slug?: string): Promise<StatusResponse> => {
 
   return {
     serverNow: dayjs.utc().toISOString(),
+    tournament: {
+      slug: tournament.slug,
+      name: tournament.tournament_name,
+      shortName: tournament.short_name,
+      forumThreadUrl: tournament.forum_thread_url,
+      spreadsheetUrl: tournament.spreadsheet_url,
+    },
     statuses: { registration, bracket },
   };
 };

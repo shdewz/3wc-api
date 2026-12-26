@@ -5,7 +5,22 @@ import { resolveTournament, computeRegistrationStatus } from '@services/tourname
 /* helpers */
 
 const shouldSkipRankUpdate = async (userId: number | string): Promise<boolean> => {
-  const { rows } = await pool.query('SELECT registered FROM users WHERE user_id = $1', [userId]);
+  const { rows } = await pool.query(
+    `
+    SELECT COALESCE((
+      SELECT registration.registered
+      FROM tournament_user_registrations AS registration
+      WHERE registration.user_id = users.user_id
+        AND registration.tournament_id = (
+          SELECT id FROM tournaments ORDER BY id DESC LIMIT 1
+        )
+      LIMIT 1
+    ), FALSE) AS registered
+    FROM users
+    WHERE user_id = $1
+    `,
+    [userId]
+  );
 
   if (rows.length === 0 || !rows[0].registered) {
     return false;
@@ -204,9 +219,18 @@ export const getUserById = async (userId: number | string) => {
       u.discord_id,
       u.discord_username,
       u.discord_avatar_url,
-      u.registered,
-      u.wants_captain
+      COALESCE(registration.registered, FALSE) AS registered,
+      COALESCE(registration.wants_captain, FALSE) AS wants_captain
     FROM users u
+    LEFT JOIN LATERAL (
+      SELECT user_registration.registered, user_registration.wants_captain
+      FROM tournament_user_registrations AS user_registration
+      WHERE user_registration.user_id = u.user_id
+        AND user_registration.tournament_id = (
+          SELECT id FROM tournaments ORDER BY id DESC LIMIT 1
+        )
+      LIMIT 1
+    ) AS registration ON TRUE
     WHERE u.user_id = $1
     `,
     [userId]

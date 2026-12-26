@@ -3,28 +3,38 @@ import { pool } from '@db/index.js';
 export const seedTournament = async ({
   slug,
   name,
+  shortName,
   regStart,
   regEnd,
   bracketStart,
   rounds,
+  forumThreadUrl,
+  spreadsheetUrl,
 }: {
   slug: string;
   name: string;
+  shortName: string;
   regStart: string;
   regEnd: string;
   bracketStart: string;
   rounds: string[];
+  forumThreadUrl: string;
+  spreadsheetUrl: string;
 }) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
 
     const tRes = await client.query(
-      `INSERT INTO tournaments (slug, tournament_name)
-       VALUES ($1, $2)
-       ON CONFLICT (slug) DO UPDATE SET tournament_name = EXCLUDED.tournament_name
+      `INSERT INTO tournaments (slug, tournament_name, short_name, forum_thread_url, spreadsheet_url)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (slug) DO UPDATE SET
+         tournament_name = EXCLUDED.tournament_name,
+         short_name = EXCLUDED.short_name,
+         forum_thread_url = EXCLUDED.forum_thread_url,
+         spreadsheet_url = EXCLUDED.spreadsheet_url
        RETURNING id`,
-      [slug, name]
+      [slug, name, shortName, forumThreadUrl, spreadsheetUrl]
     );
     const tournamentId = tRes.rows[0].id;
 

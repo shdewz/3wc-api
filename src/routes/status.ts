@@ -4,7 +4,7 @@ import { getStatuses } from '@services/tournament-status.js';
 const router = Router();
 
 /**
- * Optional query: ?slug=3wc2026
+ * Optional query: ?slug=<tournament-slug>
  */
 router.get('/', async (req, res) => {
   try {

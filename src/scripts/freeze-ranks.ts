@@ -6,7 +6,15 @@ async function freezeRanks() {
 
   try {
     const { rows: users } = await pool.query(
-      'SELECT user_id, username FROM users WHERE registered = true'
+      `
+      SELECT u.user_id, u.username
+      FROM tournament_user_registrations AS registration
+      JOIN users AS u ON u.user_id = registration.user_id
+      WHERE registration.tournament_id = (
+        SELECT id FROM tournaments ORDER BY id DESC LIMIT 1
+      )
+        AND registration.registered = TRUE
+      `
     );
 
     console.log(`Found ${users.length} registered players`);
