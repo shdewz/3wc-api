@@ -36,7 +36,15 @@ router.get('/login', (req: Request, res: Response) => {
 
 router.get('/callback', async (req: Request, res: Response) => {
   const { code, state } = req.query as { code?: string; state?: string };
-  if (!code || !state) return res.status(400).send('Missing code or state');
+  if (!code || !state) {
+    res.clearCookie('oauth_state', defaultCookieOptions);
+    res.clearCookie('oauth_return_to', defaultCookieOptions);
+
+    const frontendUrl =
+      env.FRONTEND_URL ?? (env.IS_PROD ? new URL(env.BASE_URL).origin : 'http://localhost:5173');
+
+    return res.redirect(new URL('/auth/error', frontendUrl).toString());
+  }
   if (state !== req.cookies.oauth_state) return res.status(403).send('Invalid state');
 
   const tokens = await fetchOsuToken(code);
